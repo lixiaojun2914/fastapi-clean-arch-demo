@@ -1,0 +1,80 @@
+###
+# @name BASE_URL
+# 用于定义API的基本URL，方便修改。
+@BASE_URL = http://localhost:8000/v1
+
+### ----------------------------------------------------
+# 用例 1: 创建新用户 (测试 CreateUserUseCase)
+# ----------------------------------------------------
+# @name create_user
+POST {{BASE_URL}}/users
+Content-Type: application/json
+
+{
+    "username": "clean_coder",
+    "email": "982090951@qq.com"
+}
+
+###
+# 预期状态码: 201 Created
+# 预期响应体: 包含新用户ID的JSON对象。
+# 保存新创建的UserID，用于后续测试。
+@id_1 = {{create_user.response.body.id}}
+
+
+### ----------------------------------------------------
+# 用例 2: 获取用户 (测试 Cache Miss)
+# ----------------------------------------------------
+# @name get_user_miss
+# 第一次获取用户，预期 Cache Miss，数据从数据库获取。
+GET {{BASE_URL}}/users/{{id_1}}
+Accept: application/json
+
+###
+# 预期状态码: 200 OK
+# 预期响应体: 包含 ID 为 {{id_1}} 的用户数据。
+# 观察控制台输出，应显示 "Cache Miss" 和 "Successfully set cache"。
+
+
+### ----------------------------------------------------
+# 用例 3: 获取用户 (测试 Cache Hit)
+# ----------------------------------------------------
+# @name get_user_hit
+# 立即再次获取同一用户，预期 Cache Hit，数据从 Redis 获取。
+GET {{BASE_URL}}/users/3
+Accept: application/json
+
+###
+# 预期状态码: 200 OK
+# 观察控制台输出，应显示 "Cache Hit"。
+
+
+### ----------------------------------------------------
+# 用例 4: 业务规则校验失败 (测试 CreateUserUseCase 异常处理)
+# ----------------------------------------------------
+# @name create_user_invalid
+POST {{BASE_URL}}/users
+Content-Type: application/json
+
+{
+    "username": "bad_user",
+    "email": "invalid-email-format"
+}
+
+###
+# 预期状态码: 400 Bad Request
+# 预期错误信息: "Email format is invalid or missing required parts."
+# 这验证了 Use Case 层的业务规则校验。
+
+
+### ----------------------------------------------------
+# 用例 5: 获取不存在的用户 (测试 Repository FileNotFoundError)
+# ----------------------------------------------------
+# @name get_user_404
+GET {{BASE_URL}}/users/999999
+Accept: application/json
+
+###
+# 预期状态码: 404 Not Found
+# 预期错误信息: "User with ID 999999 not found."
+# 这验证了 Use Case 层的异常捕获和 HTTP 适配。
